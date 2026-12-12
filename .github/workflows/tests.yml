@@ -33,9 +33,6 @@ jobs:
 
       - name: Run tests
         working-directory: cfb-ats-api
-        # config.py requires both keys at import. Tests never call the real
-        # APIs, so placeholders are enough.
-        env:
-          CFBD_API_KEY: placeholder
-          OPENAI_API_KEY: placeholder
+        # No API keys here on purpose: tests/conftest.py supplies placeholders,
+        # so this run proves the suite needs no real keys.
         run: python -m pytest -v

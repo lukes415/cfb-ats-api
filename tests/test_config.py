@@ -1,5 +1,8 @@
 from pathlib import Path
 
+import pytest
+from pydantic import ValidationError
+
 import config
 
 
@@ -14,3 +17,14 @@ def test_model_path_can_be_overridden_by_env(monkeypatch, tmp_path):
     monkeypatch.setenv("MODEL_PATH", str(custom))
     settings = config.Settings(_env_file=None)
     assert settings.model_path == custom
+
+
+def test_settings_still_require_both_api_keys(monkeypatch):
+    # Production should fail at startup, not on the first request, when a
+    # key is missing. conftest.py sets placeholders for tests only.
+    monkeypatch.delenv("CFBD_API_KEY", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    with pytest.raises(ValidationError) as excinfo:
+        config.Settings(_env_file=None)
+    missing = {err["loc"][0] for err in excinfo.value.errors()}
+    assert missing == {"cfbd_api_key", "openai_api_key"}
