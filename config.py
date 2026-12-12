@@ -6,10 +6,10 @@ START_TIME = datetime.now()
 TEAMS_FILE = Path("reference_data/all_teams.json")
 VENUES_FILE = Path("reference_data/all_venues.json")
 
-# Path to the exported sklearn Pipeline from cfb-ats-data.
-# Defaults to the sibling repo's models/ directory for local dev.
-# Override via MODEL_PATH env var if the repos live in different locations.
-MODEL_PATH = Path("../cfb-ats-data/models/cfb_ats_model.joblib")
+# Default path to the exported sklearn Pipeline from cfb-ats-data: the sibling
+# repo's models/ directory, for local dev. Set MODEL_PATH in the environment or
+# in .env if the repos live in different locations.
+DEFAULT_MODEL_PATH = Path("../cfb-ats-data/models/cfb_ats_model.joblib")
 
 class Settings(BaseSettings):
     cfbd_base_url: str = "https://api.collegefootballdata.com"
@@ -21,7 +21,11 @@ class Settings(BaseSettings):
     # file is present — useful during development or after a bad model retrain.
     predictions_enabled: bool = True
 
+    # Read from MODEL_PATH (env var or .env); see DEFAULT_MODEL_PATH above.
+    model_path: Path = DEFAULT_MODEL_PATH
+
     class Config:
         env_file = ".env"
 
 settings = Settings()
+MODEL_PATH = settings.model_path
