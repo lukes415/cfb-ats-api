@@ -1,0 +1,41 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    steps:
+      # Check out both repos side by side, the way they sit locally, so the
+      # model smoke test can load ../cfb-ats-data/models/cfb_ats_model.joblib.
+      - uses: actions/checkout@v6
+        with:
+          path: cfb-ats-api
+
+      - uses: actions/checkout@v6
+        with:
+          repository: lukes415/cfb-ats-data
+          path: cfb-ats-data
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: cfb-ats-api/requirements.txt
+
+      - name: Install dependencies
+        working-directory: cfb-ats-api
+        run: pip install -r requirements.txt
+
+      - name: Run tests
+        working-directory: cfb-ats-api
+        # config.py requires both keys at import. Tests never call the real
+        # APIs, so placeholders are enough.
+        env:
+          CFBD_API_KEY: placeholder
+          OPENAI_API_KEY: placeholder
+        run: python -m pytest -v
