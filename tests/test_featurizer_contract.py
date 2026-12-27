@@ -76,6 +76,9 @@ def featurizer_run(monkeypatch, model_columns):
     monkeypatch.setattr(cfbd_service, "fetch_coaches_for_year", AsyncMock(return_value=SAMPLE_COACHES))
     monkeypatch.setattr(cfbd_service, "fetch_games_for_year", AsyncMock(return_value=SAMPLE_GAMES))
     monkeypatch.setattr(cfbd_service, "fetch_game_details", AsyncMock(return_value=SAMPLE_GAME_DETAILS))
+    # The sample games have no record for this game, so the featurizer falls back
+    # to the season's team list for conferences; keep that off the network too.
+    monkeypatch.setattr(cfbd_service, "fetch_teams_for_year", AsyncMock(return_value=[]))
 
     # Record the full row before build_feature_row() trims it to the model's columns.
     computed = []

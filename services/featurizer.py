@@ -44,6 +44,67 @@ CONFERENCE_COLUMNS = {
 }
 
 
+def _find_game(all_games: list, game_id) -> dict | None:
+    """Find this game's record in the season's games. IDs compare as strings
+    because the route passes str(game["id"]) and CFBD returns ints."""
+    for g in all_games or []:
+        if str(g.get("id")) == str(game_id):
+            return g
+    return None
+
+
+async def _season_conferences(
+    game: dict | None,
+    home_team_id: int,
+    away_team_id: int,
+    season: int,
+    static_team_map: dict,
+) -> tuple[str, str, int]:
+    """
+    Return (home_conf, away_conf, conference_game) as of this game's season.
+
+    Training reads each game's own home_conference/away_conference and its
+    conference_game flag from CFBD, so a team that moved (Texas State: Sun Belt
+    in 2025, Pac-12 in 2026) gets the conference it played in that season. We
+    do the same, in this order:
+      1. The game record from fetch_games_for_year(season). A field that is
+         present but null means CFBD has no conference for that team; training
+         treats that as FCS, so we keep it as "".
+      2. fetch_teams_for_year(season), for a team whose field is missing from
+         the game record (or no record was found).
+      3. The static reference_data/all_teams.json snapshot, as a last resort.
+    conference_game comes from the game's own conferenceGame flag when present;
+    otherwise two teams in the same conference (not FBS Independents) count.
+    """
+    game = game or {}
+    found = {}
+    for side, key in (("home", "homeConference"), ("away", "awayConference")):
+        if key in game:
+            found[side] = game.get(key) or ""
+
+    team_ids = {"home": home_team_id, "away": away_team_id}
+    missing = {side: tid for side, tid in team_ids.items() if side not in found}
+    if missing:
+        season_map = {}
+        try:
+            season_teams = await cfbd_service.fetch_teams_for_year(season)
+            season_map = {t.get("id"): t for t in season_teams or []}
+        except Exception:
+            season_map = {}
+        for side, tid in missing.items():
+            team = season_map.get(tid) or static_team_map.get(tid, {})
+            found[side] = team.get("conference") or ""
+
+    home_conf, away_conf = found["home"], found["away"]
+    if game.get("conferenceGame") is not None:
+        conference_game = int(bool(game["conferenceGame"]))
+    else:
+        conference_game = int(
+            home_conf == away_conf and home_conf not in ("", "FBS Independents")
+        )
+    return home_conf, away_conf, conference_game
+
+
 def _compute_rest_days(all_games: list, team_id: int, game_date: datetime) -> int:
     """
     Find the most recent prior game for a team and return how many days of rest
@@ -232,14 +293,16 @@ async def build_feature_row(
     weather = game_details.get("weather", {})
     spread = game_details.get("lines", {}).get("spread")
 
-    home_conf = home_team.get("conference", "")
-    away_conf = away_team.get("conference", "")
+    # Conferences as of this game's season, not the static team snapshot.
+    home_conf, away_conf, conference_game = await _season_conferences(
+        _find_game(all_games, game_id), home_team_id, away_team_id, season, team_map
+    )
     home_fcs = int(home_conf not in CONFERENCE_COLUMNS)
     away_fcs = int(away_conf not in CONFERENCE_COLUMNS)
 
     row = {
         "neutral": int(neutral),
-        "conference_game": int(home_conf == away_conf and home_conf != ""),
+        "conference_game": conference_game,
         "home_time_change": home_time_change,
         "away_time_change": away_time_change,
         "home_coach_interim": int(home_interim),
