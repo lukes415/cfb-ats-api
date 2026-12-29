@@ -54,8 +54,8 @@ class CFBDService():
                 response = await client.get(
                     f"{settings.cfbd_base_url}/games",
                     params={"year": year},
-                    headers=HEADERS
-                    #add timeout
+                    headers=HEADERS,
+                    timeout=30
                 )
                 response.raise_for_status()
                 data = response.json()
@@ -179,8 +179,8 @@ class CFBDService():
                 response = await client.get(
                     f"{settings.cfbd_base_url}/lines",
                     params={"year": year},
-                    headers=HEADERS
-                    #add timeout
+                    headers=HEADERS,
+                    timeout=30
                 )
                 response.raise_for_status()
                 data = response.json()
@@ -208,8 +208,8 @@ class CFBDService():
                 response = await client.get(
                     f"{settings.cfbd_base_url}/games/weather",
                     params={"year": year},
-                    headers=HEADERS
-                    #add timeout
+                    headers=HEADERS,
+                    timeout=30
                 )
                 response.raise_for_status()
                 data = response.json()
