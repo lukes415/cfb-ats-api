@@ -12,16 +12,16 @@ jobs:
     steps:
       # Check out both repos side by side, the way they sit locally, so the
       # model smoke test can load ../cfb-ats-data/models/cfb_ats_model.joblib.
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           path: cfb-ats-api
 
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           repository: lukes415/cfb-ats-data
           path: cfb-ats-data
 
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
           cache: pip
