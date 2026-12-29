@@ -1,3 +1,4 @@
+import asyncio
 import json
 from fastapi import APIRouter, Query
 from services.cfbd_service import cfbd_service
@@ -9,6 +10,23 @@ from config import TEAMS_FILE, VENUES_FILE
 from schemas import NextGameResponse, NextGamesResponse, VenueDetail, WeatherDetail, LinesDetail, PredictionDetail
 
 router = APIRouter(prefix="/teams", tags=["teams"])
+
+# A CFB season runs from late August to the title game in mid-January, so the
+# calendar year is not the season. From January through July the games still
+# to be played can belong to the season that started the year before (bowls and
+# the playoff in January) or to the one that starts this August.
+LAST_MONTH_OF_PREVIOUS_SEASON = 7  # July
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def seasons_to_search(now: datetime) -> list[int]:
+    """CFBD seasons that can hold a game still to be played on `now`'s date."""
+    if now.month <= LAST_MONTH_OF_PREVIOUS_SEASON:
+        return [now.year - 1, now.year]
+    return [now.year]
 
 
 @router.get("")
@@ -35,10 +53,18 @@ async def get_next_games(team_ids: str = Query(...)):
     is False) — the endpoint stays functional without a trained model.
     """
     ids = [int(id.strip()) for id in team_ids.split(',')]
-    now = datetime.now(timezone.utc)
-    curr_year = now.year
+    now = _now()
 
-    all_games = await cfbd_service.fetch_games_for_year(curr_year)
+    # Tag each game with the season it was fetched for, which is the season
+    # that game belongs to. Its season, not today's year, drives the details
+    # lookup, the features and the response.
+    seasons = seasons_to_search(now)
+    season_games = await asyncio.gather(*(cfbd_service.fetch_games_for_year(s) for s in seasons))
+    all_games = [
+        {**g, "_season": season}
+        for season, games in zip(seasons, season_games)
+        for g in games or []
+    ]
 
     with open(VENUES_FILE) as f:
         all_venues = json.load(f)
@@ -70,6 +96,7 @@ async def get_next_games(team_ids: str = Query(...)):
         team_future_games.sort(key=lambda g: g.get('startDate', ''))
         next_game = team_future_games[0]
         game_id = str(next_game['id'])
+        season = next_game['_season']
 
         if game_id in games_dict:
             continue  # already enriched this game from a different team
@@ -94,7 +121,7 @@ async def get_next_games(team_ids: str = Query(...)):
         ) if venue_raw else None
 
         # --- Weather + Lines (from game-level cache) ---
-        game_details = await cfbd_service.fetch_game_details(game_id, next_game['startDate'], curr_year)
+        game_details = await cfbd_service.fetch_game_details(game_id, next_game['startDate'], season)
         weather_raw = game_details.get("weather", {})
         lines_raw = game_details.get("lines", {})
 
@@ -119,7 +146,7 @@ async def get_next_games(team_ids: str = Query(...)):
                     venue_id=venue_id,
                     game_date=game_date,
                     week=week,
-                    season=curr_year,
+                    season=season,
                     neutral=neutral,
                     feature_columns=model_loader._feature_columns,
                 )
@@ -144,7 +171,7 @@ async def get_next_games(team_ids: str = Query(...)):
             away_team_id=away_team_id,
             date=next_game.get('startDate', ''),
             week=week,
-            season=curr_year,
+            season=season,
             venue=venue_detail,
             weather=weather_detail,
             lines=lines_detail,
