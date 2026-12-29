@@ -28,3 +28,8 @@ def test_settings_still_require_both_api_keys(monkeypatch):
         config.Settings(_env_file=None)
     missing = {err["loc"][0] for err in excinfo.value.errors()}
     assert missing == {"cfbd_api_key", "openai_api_key"}
+
+
+def test_settings_have_no_frozen_now_field():
+    # Settings.now held datetime.now() from import time and nothing read it.
+    assert "now" not in config.Settings.__fields__

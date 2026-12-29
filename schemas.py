@@ -104,7 +104,7 @@ class Line(BaseModel):
     season: int = None
     season_type: str = None
     week: int = None
-    start_date: datetime = datetime.now()
+    start_date: datetime = None
     home_team_id: int = None
     home_team: str = None
     home_conference: str = None
@@ -122,7 +122,7 @@ class Weather(BaseModel):
     season: int = None
     week: int = None
     season_type: str = None
-    start_time: datetime = datetime.now()
+    start_time: datetime = None
     game_indoors: bool = None
     home_team: str = None
     home_conference: str = None

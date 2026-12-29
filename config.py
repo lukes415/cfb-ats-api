@@ -15,7 +15,6 @@ class Settings(BaseSettings):
     cfbd_base_url: str = "https://api.collegefootballdata.com"
     cfbd_api_key: str
     openai_api_key: str
-    now: datetime = datetime.now()
 
     # Feature flag: set to false in .env to disable predictions even if the model
     # file is present — useful during development or after a bad model retrain.
